@@ -1,14 +1,22 @@
+from datetime import datetime
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from expense_tracker.core.deps import get_current_user
 from expense_tracker.database import get_db
 from expense_tracker.models.expense import Expense
 from expense_tracker.models.user import User
-from expense_tracker.schemas.expense import ExpenseCreate, ExpenseResponse, ExpenseUpdate
+from expense_tracker.schemas.expense import (
+    CategorySummary,
+    ExpenseCreate,
+    ExpenseResponse,
+    ExpenseSummaryResponse,
+    ExpenseUpdate,
+)
 
 router = APIRouter(prefix="/expenses", tags=["expenses"])
 
@@ -36,9 +44,9 @@ def create_expense(
 def list_expenses(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
-    category: str | None = Query(default=None),
-    limit: int = Query(default=50, ge=1, le=200),
-    offset: int = Query(default=0, ge=0),
+    category: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[Expense]:
     stmt = select(Expense).where(Expense.user_id == current_user.id)
 
@@ -47,6 +55,54 @@ def list_expenses(
 
     stmt = stmt.order_by(Expense.id.desc()).limit(limit).offset(offset)
     return list(db.scalars(stmt).all())
+
+
+@router.get("/summary", response_model=ExpenseSummaryResponse)
+def get_expenses_summary(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    date_from: Annotated[datetime | None, Query()] = None,
+    date_to: Annotated[datetime | None, Query()] = None,
+    category: Annotated[str | None, Query()] = None,
+) -> ExpenseSummaryResponse:
+    effective_date = func.coalesce(Expense.spent_at, Expense.created_at)
+    filters = [Expense.user_id == current_user.id]
+
+    if date_from is not None:
+        filters.append(effective_date >= date_from)
+    if date_to is not None:
+        filters.append(effective_date <= date_to)
+    if category is not None:
+        filters.append(Expense.category == category.strip().lower())
+
+    rows = db.execute(
+        select(
+            Expense.category,
+            func.coalesce(func.sum(Expense.amount), Decimal("0.00")).label("total_amount"),
+            func.count(Expense.id).label("count"),
+        )
+        .where(*filters)
+        .group_by(Expense.category)
+        .order_by(func.sum(Expense.amount).desc(), Expense.category.asc())
+    ).all()
+
+    by_category = [
+        CategorySummary(
+            category=str(category_name),
+            total_amount=Decimal(str(total_val)),
+            count=int(item_count),
+        )
+        for category_name, total_val, item_count in rows
+    ]
+
+    total_amount = sum((item.total_amount for item in by_category), Decimal("0.00"))
+    total_count = sum(item.count for item in by_category)
+
+    return ExpenseSummaryResponse(
+        total_amount=total_amount,
+        count=total_count,
+        by_category=by_category,
+    )
 
 
 @router.get("/{expense_id}", response_model=ExpenseResponse)

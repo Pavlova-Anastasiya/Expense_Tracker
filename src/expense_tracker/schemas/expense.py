@@ -46,3 +46,15 @@ class ExpenseResponse(BaseModel):
     description: str | None
     spent_at: datetime | None
     created_at: datetime
+
+
+class CategorySummary(BaseModel):
+    category: str
+    total_amount: Decimal
+    count: int
+
+
+class ExpenseSummaryResponse(BaseModel):
+    total_amount: Decimal
+    count: int
+    by_category: list[CategorySummary]

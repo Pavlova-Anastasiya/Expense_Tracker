@@ -5,7 +5,11 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from expense_tracker.core.security import create_access_token, hash_password, verify_password
+from expense_tracker.core.security import (
+    create_access_token,
+    hash_password,
+    verify_password,
+)
 from expense_tracker.database import get_db
 from expense_tracker.dependencies.auth import get_current_user
 from expense_tracker.models.user import User
