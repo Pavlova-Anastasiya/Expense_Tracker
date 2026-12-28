@@ -8,7 +8,11 @@ from expense_tracker.core.deps import get_current_user
 from expense_tracker.database import get_db
 from expense_tracker.models.expense import Expense
 from expense_tracker.models.user import User
-from expense_tracker.schemas.expense import ExpenseCreate, ExpenseResponse, ExpenseUpdate
+from expense_tracker.schemas.expense import (
+    ExpenseCreate,
+    ExpenseResponse,
+    ExpenseUpdate,
+)
 
 router = APIRouter(prefix="/expenses", tags=["expenses"])
 

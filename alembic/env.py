@@ -1,8 +1,8 @@
 from logging.config import fileConfig
 
-from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from alembic import context
 from expense_tracker import models  # noqa: F401
 from expense_tracker.config import settings
 from expense_tracker.database import Base
